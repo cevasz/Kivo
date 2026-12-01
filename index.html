@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Recorrido de Kivo, aplicación Android de seguimiento financiero. Prueba cómo un aviso se convierte en un movimiento.">
+<title>Kivo · Demo de producto</title>
+<style>
+:root{color-scheme:light;--ink:#183a2d;--green:#225d44;--line:#aac9b6}
+*{box-sizing:border-box}body{margin:0;background:#edf5ef;color:var(--ink);font:1rem/1.6 system-ui,sans-serif}main{width:min(100% - 32px,960px);margin:auto}header{padding:28px 0 13px;border-bottom:1px solid var(--line)}h1,h2,p{margin:0}h1{font:700 clamp(3.4rem,9vw,7rem)/1 Georgia,serif;letter-spacing:-.07em}h2{font-size:1.45rem}a{color:var(--green);text-underline-offset:.2em}button{font:inherit;cursor:pointer;min-height:44px;border:1px solid var(--green);border-radius:7px;padding:6px 12px;background:var(--green);color:#fff}button.secondary{background:#fff;color:var(--green)}:focus-visible{outline:3px solid #ad6922;outline-offset:3px}
+.product{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:25px;padding:30px 0}.product p{margin:.65rem 0}.phone{width:min(100%,315px);justify-self:center;border:7px solid #244438;border-radius:25px;background:#fff;padding:18px;min-height:293px}.phone small{color:#4c6458}.balance{padding:10px;background:#daebdc;border-radius:9px}.balance b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.buttons{display:flex;gap:7px;flex-wrap:wrap}.entry{border-top:1px solid var(--line);padding-top:8px}.help{border-top:1px solid var(--line);padding:17px 0 32px}.help ol{padding-left:22px}@media(max-width:570px){.product{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><a href="https://github.com/cevasz/Kivo">GitHub de Kivo</a><h1>Kivo</h1><p>Historial financiero en Android a partir de notificaciones autorizadas.</p></header>
+<section class="product" aria-labelledby="demo-title">
+<div><h2 id="demo-title">Un aviso se convierte en un movimiento</h2><p>Prueba la captura con datos ficticios. Revisa el importe y la categoría, confirma o descarta y mira qué cambia en el historial.</p><p>La app Android procesa los avisos en el dispositivo. La sincronización en la nube es opcional.</p></div>
+<div class="phone"><small>Simulación de producto · sin cuenta</small><p class="balance">Balance de ejemplo <b id="balance"></b></p><div id="screen" aria-live="polite"></div></div>
+</section>
+<section class="help"><h2>Cómo se usa en Android</h2><ol><li>Habilita el acceso a notificaciones y elige las aplicaciones de las que quieres registrar avisos.</li><li>Cuando se detecte un movimiento, revisa los datos propuestos.</li><li>Confirma o descarta. Consulta los movimientos registrados en el historial.</li></ol><a href="https://github.com/cevasz/Kivo#privacidad">Leer sobre privacidad</a></section>
+</main>
+<script>
+const examples = [
+  ['Cafetería de ejemplo','Comida',14500],
+  ['Transporte de ejemplo','Transporte',4800],
+  ['Librería de ejemplo','Compras',32000]
+];
+const screen = document.getElementById('screen');
+const currency = new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0});
+let next = 0, pending = null;
+const confirmed = [];
+function render() {
+  document.getElementById('balance').textContent=currency.format(180000-confirmed.reduce((sum,row)=>sum+row[2],0));
+  screen.innerHTML = pending
+    ? `<p class="entry"><strong>${pending[0]}</strong><br>${pending[1]} · ${currency.format(pending[2])}</p><div class="buttons"><button data-action="confirm">Confirmar</button><button class="secondary" data-action="discard">Descartar</button></div>`
+    : `${confirmed.slice(-3).reverse().map(row=>`<p class="entry">${row[0]} · ${currency.format(row[2])}</p>`).join('') || '<p>Aún no hay movimientos confirmados.</p>'}<div class="buttons"><button data-action="simulate">Simular aviso</button>${confirmed.length?'<button class="secondary" data-action="reset">Reiniciar</button>':''}</div>`;
+}
+screen.addEventListener('click',event=>{
+  const action=event.target.closest('[data-action]')?.dataset.action;
+  if (!action) return;
+  if (action==='simulate') pending=examples[next++%examples.length];
+  if (action==='confirm' && pending) {confirmed.push(pending);pending=null;}
+  if (action==='discard') pending=null;
+  if (action==='reset') {confirmed.length=0;next=0;pending=null;}
+  render();
+  screen.querySelector('button').focus();
+});
+render();
+</script>
+</body>
+</html>
