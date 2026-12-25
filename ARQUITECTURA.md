@@ -61,7 +61,7 @@ el usuario lo confirma o lo descarta.
 
 ## Datos locales
 
-Room, versión de esquema **5**, con nueve entidades sincronizables más el
+Room, versión de esquema **7**, con nueve entidades sincronizables más el
 registro de borrados:
 
 ```

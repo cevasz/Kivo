@@ -31,7 +31,9 @@ class AgendaRepositoryImpl(
     }
 
     override suspend fun update(entry: AgendaEntryEntity) {
-        dao.update(entry)
+        // Conserva la identidad en la nube: `toEntity()` genera otra.
+        val actual = dao.getById(entry.id) ?: return
+        dao.update(entry.copy(syncId = actual.syncId, updatedAt = System.currentTimeMillis()))
     }
 
     override suspend fun delete(id: Long) {

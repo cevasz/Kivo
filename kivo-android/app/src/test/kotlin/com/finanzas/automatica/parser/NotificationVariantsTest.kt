@@ -148,6 +148,43 @@ class NotificationVariantsTest {
         assert(antes.amount == 1_550_000L) { "monto ${antes.amount}" }
     }
 
+    @Test
+    fun `un saldo en otra linea no se usa como monto del ingreso`() {
+        val movement = success(nequi, "Saldo: $900.000\nRecibiste $25.500,50")
+        assert(movement.type == MovementType.INCOME)
+        assert(movement.amount == 2_550_050L) { "monto ${movement.amount}" }
+    }
+
+    @Test
+    fun `un SMS de compra conserva el comercio y descarta el numero de soporte`() {
+        val registry = ParserRegistry.createDefault()
+        val movement = checkNotNull(registry.parseBankSmsText(
+            "Bancolombia: Compraste $45.000,50 en COLOMBIA MAS TV SAS con tu T.Deb *0000, " +
+                "el 03/12/2026 a las 13:15. Si tienes dudas, encuentranos aqui: 3000000000."
+        ))
+        assert(movement.type == MovementType.EXPENSE)
+        assert(movement.amount == 4_500_050L)
+        assert(movement.counterpartyRaw == "COLOMBIA MAS TV SAS")
+    }
+
+    @Test
+    fun `un SMS importado sin fecha o sin pago efectivo se descarta`() {
+        val registry = ParserRegistry.createDefault()
+        assert(registry.parseBankSmsText("Bancolombia: Recibiste $10.000") == null)
+        assert(registry.parseBankSmsText("Nequi: No te alcanzó para pagar $10.000 el 03/12/26") == null)
+    }
+
+    @Test
+    fun `el comprobante usa el valor de la transferencia aunque anuncie una tarifa primero`() {
+        val movement = success(
+            bancolombia,
+            "Transferencia exitosa\nA otros bancos te cuesta $5.000 + IVA\n" +
+                "Datos de la transferencia\nValor de la transferencia\n$35.000"
+        )
+        assert(movement.amount == 3_500_000L)
+        assert(movement.type == MovementType.EXPENSE)
+    }
+
     // --- Normalización: emojis, tildes y mayúsculas --------------------------------------
 
     @Test
@@ -237,5 +274,30 @@ class NotificationVariantsTest {
         assert(movement.confidence < 0.6) {
             "sin verbo el tipo es una suposicion y debe quedar para confirmar: ${movement.confidence}"
         }
+    }
+
+    @Test
+    fun `un monto sin simbolo gana al saldo marcado`() {
+        val m = success(nequi, "Pagaste 15.500 en LA 14. Tu saldo disponible es $ 1.230.000")
+        assert(m.amount == 1_550_000L) { "monto=${m.amount}" }
+    }
+
+    @Test
+    fun `una charla que menciona el banco no es un movimiento`() {
+        assertIgnored("com.whatsapp", "Laura\nOye, ya te envié $ 50.000 por Nequi, recibiste?")
+    }
+
+    @Test
+    fun `sin hora escrita se usa la de llegada`() {
+        val zona = ZoneId.systemDefault()
+        val llegada = java.time.LocalDateTime.of(2026, 8, 11, 18, 43).atZone(zona).toInstant()
+        val parser = registry.diagnose(nequi, "Pagaste $ 3.000 en METRO hoy").parser!!
+        for (texto in listOf("Pagaste $ 3.000 en METRO hoy", "Pagaste $ 3.000 en METRO el 11/08/2026")) {
+            val r = parser.parse(texto, llegada) as ParseResult.Success
+            assert(r.movement.date == llegada) { "$texto -> ${r.movement.date}" }
+            assert(r.movement.counterpartyRaw == "METRO") { "$texto -> ${r.movement.counterpartyRaw}" }
+        }
+        val conHora = parser.parse("Pagaste $ 3.000 en METRO hoy a las 07:15", llegada) as ParseResult.Success
+        assert(conHora.movement.date.atZone(zona).hour == 7)
     }
 }

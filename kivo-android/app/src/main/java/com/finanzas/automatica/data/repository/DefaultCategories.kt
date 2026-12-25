@@ -1,10 +1,16 @@
 package com.finanzas.automatica.data.repository
 
 import com.finanzas.automatica.data.local.entity.CategoryEntity
-import com.finanzas.automatica.data.repository.CategoryRepositoryImpl
+import androidx.room.withTransaction
+import com.finanzas.automatica.domain.enrichment.UtilityProviders
 import com.finanzas.automatica.data.local.FinanzasDatabase
 
 object DefaultCategories {
+
+    private val utilityCategories = listOf(
+        CategoryEntity(0, UtilityProviders.WATER, "EXPENSE", "electrical_services", false, null, 201),
+        CategoryEntity(0, UtilityProviders.POWER, "EXPENSE", "electrical_services", false, null, 202)
+    )
 
     // Categorías de EGRESOS (gastos)
     private val expenseCategories = listOf(
@@ -74,7 +80,7 @@ object DefaultCategories {
     suspend fun seed(database: FinanzasDatabase): List<Long> {
         val repo = CategoryRepositoryImpl(database)
         if (database.categoryDao().count() > 0) return emptyList()
-        val allCategories = expenseCategories + incomeCategories
+        val allCategories = getAll()
         return repo.insertAll(allCategories)
     }
 
@@ -121,7 +127,18 @@ object DefaultCategories {
         }
     }
 
+    suspend fun addUtilityCategories(database: FinanzasDatabase) {
+        database.withTransaction {
+            val dao = database.categoryDao()
+            val names = dao.getByType("EXPENSE").map { it.name }
+            val missing = utilityCategories.filter { category ->
+                names.none { it.equals(category.name, ignoreCase = true) }
+            }
+            if (missing.isNotEmpty()) dao.insertAll(missing)
+        }
+    }
+
     fun getAll(): List<CategoryEntity> {
-        return expenseCategories + incomeCategories
+        return expenseCategories + utilityCategories + incomeCategories
     }
 }

@@ -2,6 +2,7 @@ package com.finanzas.automatica.domain.parser
 
 import com.finanzas.automatica.domain.model.BankEntity
 import com.finanzas.automatica.domain.model.ParseResult
+import com.finanzas.automatica.domain.model.RawMovement
 import java.time.Instant
 
 /**
@@ -37,6 +38,18 @@ class ParserRegistry(private val parsers: List<BankParser>) {
             ?: return ParseResult.Failure("No parser found for package: $packageName", notificationText)
 
         return parser.parse(notificationText, occurredAt)
+    }
+
+    fun isBankSmsText(text: String): Boolean {
+        val sender = NotificationText.normalize(text.substringBefore(':'))
+        return ':' in text && parsers.any { it.bankNamePattern.matches(sender) }
+    }
+
+    fun parseBankSmsText(text: String): RawMovement? {
+        if (!isBankSmsText(text) || !SMS_DATE.containsMatchIn(text)) return null
+        val movement = (parse("com.google.android.apps.messaging", text, Instant.EPOCH)
+            as? ParseResult.Success)?.movement
+        return movement?.takeUnless { it.date == Instant.EPOCH }
     }
 
     fun canParseAny(packageName: String, notificationText: String): Boolean {
@@ -104,6 +117,8 @@ class ParserRegistry(private val parsers: List<BankParser>) {
     }
 
     companion object {
+        private val SMS_DATE = Regex("""\b\d{1,2}/\d{1,2}/\d{2,4}\b""")
+
         fun createDefault(): ParserRegistry {
             return ParserRegistry(listOf(
                 NequiParser(),

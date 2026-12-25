@@ -69,7 +69,7 @@ interface SyncDao {
     // consultas, la sincronizacion insertaria una segunda "Alimentación" y
     // ademas chocaria con los indices unicos de agenda y presupuestos.
 
-    @Query("SELECT * FROM categories WHERE name = :name AND type = :type LIMIT 1")
+    @Query("SELECT * FROM categories WHERE name = :name COLLATE NOCASE AND type = :type LIMIT 1")
     suspend fun categoryByNaturalKey(name: String, type: String): CategoryEntity?
 
     @Query("SELECT * FROM agenda_entries WHERE accountIdentifier = :identifier LIMIT 1")

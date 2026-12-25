@@ -61,6 +61,37 @@ class SessionViewModel(
         "Cuenta creada. Toca Sincronizar para subir tus datos."
     }
 
+    /**
+     * Devuelve la URL de Google que la pantalla debe abrir en el navegador, o
+     * `null` si esta compilacion no tiene credenciales de Supabase.
+     *
+     * El ViewModel no abre el navegador: lanzar un Intent necesita un Context de
+     * Activity y meterlo aqui ataria el ViewModel a la UI. La pantalla lo abre.
+     */
+    fun urlDeGoogle(): String? {
+        if (!client.isConfigured) {
+            _sessionState.value = _sessionState.value.copy(
+                error = "La sincronización no está configurada en esta compilación."
+            )
+            return null
+        }
+        return try {
+            engine.iniciarGoogle()
+        } catch (t: Throwable) {
+            Log.e(TAG, "No se pudo preparar el acceso con Google", t)
+            _sessionState.value = _sessionState.value.copy(
+                error = "No se pudo abrir Google: ${t.message ?: t::class.java.simpleName}"
+            )
+            null
+        }
+    }
+
+    /** Termina el flujo cuando el navegador devuelve a la app por el deep link. */
+    fun completarGoogle(code: String) = enSesion("No se pudo entrar con Google") {
+        val correo = engine.terminarGoogle(code)
+        "Entraste como $correo. Toca Sincronizar para subir tus datos."
+    }
+
     fun signOut() {
         engine.signOut()
         _sessionState.value = leerEstado().copy(message = "Sesión cerrada. Tus datos locales siguen intactos.")
@@ -75,6 +106,14 @@ class SessionViewModel(
     fun setUploadRawText(activo: Boolean) {
         store.uploadRawText = activo
         _sessionState.value = _sessionState.value.copy(uploadRawText = activo)
+    }
+
+    /**
+     * Muestra un error que no viene de una llamada al servidor — por ejemplo, el
+     * que devuelve Google en el propio deep link cuando el usuario cancela.
+     */
+    fun reportarError(mensaje: String) {
+        _sessionState.value = _sessionState.value.copy(error = mensaje, message = null, syncing = false)
     }
 
     /** Limpia el mensaje/error ya mostrado para que no reaparezca al rotar la pantalla. */

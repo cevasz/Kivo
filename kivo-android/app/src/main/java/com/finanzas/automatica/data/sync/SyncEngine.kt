@@ -55,6 +55,42 @@ class SyncEngine(
 
     fun signOut() = store.clear()
 
+    // --- Entrar con Google ----------------------------------------------------
+
+    /**
+     * Prepara el intento y devuelve la URL que hay que abrir en el navegador.
+     *
+     * El verifier se guarda ANTES de salir de la app: cuando el usuario vuelva
+     * por el deep link, puede que el proceso se haya reiniciado (ver
+     * [SyncStore.pendingVerifier]).
+     */
+    fun iniciarGoogle(): String {
+        val verifier = OAuthPkce.nuevoVerifier()
+        store.pendingVerifier = verifier
+        return client.urlDeAutorizacion("google", OAuthPkce.challengeDe(verifier))
+    }
+
+    /**
+     * Termina el flujo con el `code` que trajo el deep link.
+     *
+     * Devuelve el correo de la cuenta. El verifier se borra pase lo que pase:
+     * un codigo ya usado no sirve dos veces, y dejarlo guardado haria que un
+     * segundo intento fallara con un mensaje confuso.
+     */
+    suspend fun terminarGoogle(code: String): String {
+        val verifier = store.pendingVerifier
+        if (verifier.isBlank()) {
+            throw SupabaseException("No hay ningún inicio de sesión con Google en curso. Vuelve a intentarlo.")
+        }
+        try {
+            val tokens = client.intercambiarCodigo(code, verifier)
+            store.save(tokens)
+            return tokens.email
+        } finally {
+            store.pendingVerifier = ""
+        }
+    }
+
     /**
      * Devuelve un access token utilizable, renovandolo si esta por caducar.
      * Los access token de Supabase duran una hora; sin esto, la sincronizacion
@@ -163,7 +199,7 @@ class SyncEngine(
                 // posterior actualice esa fila en vez de crear un duplicado (el
                 // caso de las 33 categorias que cada telefono siembra por su
                 // cuenta con UUID distintos).
-                if (remota > existente.createdAt || existente.syncId != uuid) {
+                if (remota > existente.updatedAt || existente.syncId != uuid) {
                     sync.updateCategory(SyncMappers.categoryFromJson(fila, existente.id, padre))
                     aplicados++
                 }
@@ -240,7 +276,7 @@ class SyncEngine(
 
             if (existente == null) {
                 sync.insertBudget(entidad); aplicados++
-            } else if (entidad.createdAt > existente.createdAt || existente.syncId != uuid) {
+            } else if (entidad.updatedAt > existente.updatedAt || existente.syncId != uuid) {
                 sync.updateBudget(entidad); aplicados++
             }
         }
@@ -275,7 +311,7 @@ class SyncEngine(
 
             if (existente == null) {
                 sync.insertRule(entidad); aplicados++
-            } else if (entidad.createdAt > existente.createdAt) {
+            } else if (entidad.updatedAt > existente.updatedAt) {
                 sync.updateRule(entidad); aplicados++
             }
         }
@@ -299,7 +335,7 @@ class SyncEngine(
                 aplicados++
             } else {
                 facturas[uuid] = existente.id
-                if (entidad.createdAt > existente.createdAt) {
+                if (entidad.updatedAt > existente.updatedAt) {
                     sync.updateInvoice(entidad); aplicados++
                 }
             }
@@ -324,7 +360,7 @@ class SyncEngine(
 
             if (existente == null) {
                 sync.insertInvoiceItem(entidad); aplicados++
-            } else if (entidad.createdAt > existente.createdAt) {
+            } else if (entidad.updatedAt > existente.updatedAt) {
                 sync.updateInvoiceItem(entidad); aplicados++
             }
         }

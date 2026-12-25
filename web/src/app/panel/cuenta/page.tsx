@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { formatDate } from '@/lib/format';
+import type { Profile } from '@/lib/types';
 import BorrarTodo from './BorrarTodo';
+import NombreVisible from './NombreVisible';
+import VincularGoogle from './VincularGoogle';
 
 export const metadata = { title: 'Cuenta — Kivo' };
 
@@ -10,30 +13,21 @@ export default async function CuentaPage() {
     data: { user }
   } = await supabase.auth.getUser();
 
-  const tablas = [
-    ['movements', 'Movimientos'],
-    ['categories', 'Categorías'],
-    ['agenda_entries', 'Agenda'],
-    ['budgets', 'Presupuestos'],
-    ['savings_goals', 'Metas'],
-    ['classification_rules', 'Reglas de clasificación'],
-    ['invoices', 'Facturas']
-  ] as const;
-
-  const conteos = await Promise.all(
-    tablas.map(([tabla]) =>
-      supabase.from(tabla).select('id', { count: 'exact', head: true }).eq('deleted', false)
-    )
-  );
-
-  // Ultima sincronizacion = el synced_at mas reciente de movimientos, que es lo
-  // que el telefono sube en cada pasada.
-  const { data: ultimo } = await supabase
-    .from('movements')
-    .select('synced_at')
-    .order('synced_at', { ascending: false })
-    .limit(1)
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user?.id ?? '')
     .maybeSingle();
+
+  const identidades = user?.identities ?? [];
+  const conGoogle = identidades.some((i) => i.provider === 'google');
+  const conCorreo = identidades.some((i) => i.provider === 'email');
+  const datosGoogle = identidades.find((i) => i.provider === 'google')?.identity_data ?? {};
+
+  const nombre =
+    (perfil as Profile | null)?.display_name ??
+    (typeof datosGoogle.full_name === 'string' ? datosGoogle.full_name : '') ??
+    '';
 
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
@@ -43,22 +37,32 @@ export default async function CuentaPage() {
       </header>
 
       <section className="card stack">
-        <h2>Qué hay sincronizado</h2>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          {tablas.map(([, etiqueta], i) => (
-            <div key={etiqueta} className="stack" style={{ gap: '0.1rem' }}>
-              <strong className="numero" style={{ fontSize: '1.35rem' }}>
-                {conteos[i].count ?? 0}
-              </strong>
-              <span className="tiny muted">{etiqueta}</span>
-            </div>
-          ))}
-        </div>
+        <h2>Cómo entras</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          {ultimo?.synced_at
-            ? `Última sincronización desde el teléfono: ${formatDate(ultimo.synced_at as string)}.`
-            : 'Todavía no ha llegado ninguna sincronización desde el teléfono.'}
+          Kivo nunca pide tus claves del banco. Esta cuenta es solo de Kivo y sirve para que
+          el teléfono y este panel vean el mismo historial.
         </p>
+
+        <div className="row wrap" style={{ gap: '0.5rem' }}>
+          {conCorreo && <span className="tag tag--info">Correo y contraseña</span>}
+          {conGoogle && <span className="tag tag--info">Google</span>}
+        </div>
+
+        <VincularGoogle vinculada={conGoogle} puedeDesvincular={conGoogle && conCorreo} />
+
+        {user?.created_at && (
+          <p className="tiny muted" style={{ margin: 0 }}>
+            Cuenta creada el {formatDate(user.created_at)}.
+          </p>
+        )}
+      </section>
+
+      <section className="card stack">
+        <h2>Tu nombre</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Se guarda en tu perfil y baja al teléfono en la siguiente sincronización.
+        </p>
+        <NombreVisible inicial={nombre} />
       </section>
 
       <section className="card stack">
@@ -84,6 +88,10 @@ export default async function CuentaPage() {
           categorías, agenda, presupuestos, metas y facturas.{' '}
           <strong>Lo que está en tu teléfono no se toca</strong> — Kivo funciona sin nube.
           Ojo: si vuelves a sincronizar desde la app, los datos locales se subirán otra vez.
+        </p>
+        <p className="tiny muted" style={{ margin: 0 }}>
+          ¿Querías ver qué hay sincronizado? Está en{' '}
+          <a href="/panel/sincronizacion">Sincronización</a>.
         </p>
         <BorrarTodo />
       </section>

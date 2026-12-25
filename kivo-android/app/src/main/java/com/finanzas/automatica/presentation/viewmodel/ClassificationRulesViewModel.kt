@@ -84,7 +84,8 @@ class ClassificationRulesViewModel(
                         bankEntity = bankEntity,
                         categoryId = categoryId,
                         priority = priority,
-                        isActive = isActive
+                        isActive = isActive,
+                        updatedAt = System.currentTimeMillis()
                     )
                 )
             }

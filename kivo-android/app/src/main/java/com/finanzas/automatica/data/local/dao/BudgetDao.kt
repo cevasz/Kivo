@@ -35,7 +35,7 @@ interface BudgetDao {
     // puede rechazar la actualizacion si la categoria canonica ya tiene un presupuesto
     // para ese mismo mes/año -- el llamador debe capturar esa excepcion y decidir
     // (ver DefaultCategories.dedupe).
-    @Query("UPDATE budgets SET categoryId = :newCategoryId WHERE id = :budgetId")
+    @Query("UPDATE budgets SET categoryId = :newCategoryId, updatedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :budgetId")
     suspend fun reassignSingle(budgetId: Long, newCategoryId: Long): Int
 
     @Query("SELECT * FROM budgets WHERE month = :month AND year = :year ORDER BY categoryId ASC")

@@ -1,5 +1,6 @@
 package com.finanzas.automatica.domain.enrichment
 
+import androidx.room.withTransaction
 import com.finanzas.automatica.data.local.FinanzasDatabase
 import com.finanzas.automatica.data.local.dao.AgendaDao
 import com.finanzas.automatica.data.local.dao.CategoryDao
@@ -52,36 +53,40 @@ class EnrichmentPipeline(
      * peor caso, un movimiento no se guarda; eso es preferible a que la app deje de
      * abrir.
      */
-    suspend fun process(rawMovement: RawMovement) {
-        try {
+    suspend fun process(rawMovement: RawMovement): Boolean {
+        return try {
             withContext(Dispatchers.IO) {
-                // 0. Si el mismo movimiento ya llego por otro canal (SMS + correo del
-                //    mismo banco para la misma transaccion, por ejemplo), no duplicar.
-                if (isDuplicate(rawMovement)) return@withContext
+                database.withTransaction {
+                    // 0. Si el mismo movimiento ya llego por otro canal (SMS + correo del
+                    //    mismo banco para la misma transaccion, por ejemplo), no duplicar.
+                    if (isDuplicate(rawMovement)) return@withTransaction false
 
-                // 1. Buscar en agenda
-                val agendaEntry = agendaDao.getByIdentifier(rawMovement.counterpartyRaw)
+                    // 1. Buscar en agenda
+                    val agendaEntry = agendaDao.getByIdentifier(rawMovement.counterpartyRaw)
 
-                // 2. Buscar regla de clasificación
-                val suggestedCategory = findSuggestedCategory(rawMovement, agendaEntry)
+                    // 2. Buscar regla de clasificación
+                    val suggestedCategory = findSuggestedCategory(rawMovement, agendaEntry)
 
-                // 3. Determinar si necesita confirmación
-                val needsConfirmation = determineNeedsConfirmation(rawMovement, agendaEntry, suggestedCategory)
+                    // 3. Determinar si necesita confirmación
+                    val needsConfirmation = determineNeedsConfirmation(rawMovement, agendaEntry, suggestedCategory)
 
-                // 4. Crear movimiento enriquecido
-                val enriched = EnrichedMovement(
-                    rawMovement = rawMovement,
-                    agendaEntry = agendaEntry?.toDomain(),
-                    suggestedCategory = suggestedCategory?.toDomain(),
-                    confidence = calculateConfidence(rawMovement, agendaEntry, suggestedCategory),
-                    needsConfirmation = needsConfirmation
-                )
+                    // 4. Crear movimiento enriquecido
+                    val enriched = EnrichedMovement(
+                        rawMovement = rawMovement,
+                        agendaEntry = agendaEntry?.toDomain(),
+                        suggestedCategory = suggestedCategory?.toDomain(),
+                        confidence = calculateConfidence(rawMovement, agendaEntry, suggestedCategory),
+                        needsConfirmation = needsConfirmation
+                    )
 
-                // 5. Guardar
-                saveEnriched(enriched)
+                    // 5. Guardar
+                    saveEnriched(enriched)
+                    true
+                }
             }
         } catch (t: Throwable) {
             t.printStackTrace()
+            false
         }
     }
 
@@ -110,14 +115,23 @@ class EnrichmentPipeline(
         // Segundo: buscar reglas de clasificación para este banco
         val rules = ruleDao.getActiveByBank(rawMovement.bankEntity.name)
         for (rule in rules) {
-            if (rule.pattern.toRegex().matches(rawMovement.rawText)) {
+            // Igual que la prueba de la pantalla de reglas. Un patron invalido (llega de la
+            // web sin validar) no puede hacer perder el movimiento.
+            val coincide = runCatching { rule.pattern.toRegex().containsMatchIn(rawMovement.rawText) }
+                .getOrDefault(false)
+            if (coincide) {
                 val category = categoryDao.getById(rule.categoryId)
                 if (category != null) return category
             }
         }
 
-        // Tercero: buscar por palabras clave en categorías existentes
         val categories = categoryDao.getByType(rawMovement.type.name)
+        if (rawMovement.type == MovementType.EXPENSE) {
+            val utility = UtilityProviders.categoryFor(rawMovement.rawText)
+                ?: UtilityProviders.categoryFor(rawMovement.counterpartyRaw)
+            categories.firstOrNull { it.name == utility }?.let { return it }
+        }
+
         for (category in categories) {
             if (rawMovement.rawText.lowercase().contains(category.name.lowercase())) {
                 return category

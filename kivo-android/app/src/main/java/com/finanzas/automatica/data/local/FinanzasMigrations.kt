@@ -137,5 +137,21 @@ object FinanzasMigrations {
         }
     }
 
-    val TODAS = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /**
+     * v6 → v7: `updatedAt` en las cinco tablas que no lo tenian.
+     *
+     * Sin el, la sincronizacion comparaba fechas de creacion: lo editado en la web en
+     * presupuestos, reglas o facturas nunca llegaba al telefono, y lo editado en el
+     * telefono perdia siempre contra una fila tocada en la web.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (tabla in listOf("categories", "budgets", "classification_rules", "invoices", "invoice_items")) {
+                db.execSQL("ALTER TABLE $tabla ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE $tabla SET updatedAt = createdAt")
+            }
+        }
+    }
+
+    val TODAS = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

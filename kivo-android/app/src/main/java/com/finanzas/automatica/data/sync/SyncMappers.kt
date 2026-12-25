@@ -83,10 +83,7 @@ object SyncMappers {
         putNullable("parent_category_id", e.parentCategoryId?.let(uuidDe))
         put("sort_order", e.sortOrder)
         put("created_at", toIso(e.createdAt))
-        // CategoryEntity no tiene updatedAt: se usa createdAt como reloj logico.
-        // Es correcto aqui porque una categoria practicamente no se edita; si
-        // algun dia se pueden renombrar, hay que agregarle la columna.
-        put("updated_at", toIso(e.createdAt))
+        put("updated_at", toIso(e.updatedAt))
         put("deleted", false)
     }
 
@@ -100,7 +97,8 @@ object SyncMappers {
             parentCategoryId = idPadreLocal,
             sortOrder = entero(o, "sort_order").toInt(),
             createdAt = fromIso(texto(o, "created_at"), System.currentTimeMillis()),
-            syncId = texto(o, "id").orEmpty()
+            syncId = texto(o, "id").orEmpty(),
+            updatedAt = fromIso(texto(o, "updated_at"), System.currentTimeMillis())
         )
 
     // --- Agenda ---------------------------------------------------------------
@@ -189,7 +187,7 @@ object SyncMappers {
         put("month", e.month)
         put("year", e.year)
         put("created_at", toIso(e.createdAt))
-        put("updated_at", toIso(e.createdAt))
+        put("updated_at", toIso(e.updatedAt))
         put("deleted", false)
     }
 
@@ -201,7 +199,8 @@ object SyncMappers {
             month = entero(o, "month", 1L).toInt(),
             year = entero(o, "year", 1970L).toInt(),
             createdAt = fromIso(texto(o, "created_at"), System.currentTimeMillis()),
-            syncId = texto(o, "id").orEmpty()
+            syncId = texto(o, "id").orEmpty(),
+            updatedAt = fromIso(texto(o, "updated_at"), System.currentTimeMillis())
         )
 
     // --- Metas ----------------------------------------------------------------
@@ -238,7 +237,7 @@ object SyncMappers {
         put("priority", e.priority)
         put("is_active", e.isActive)
         put("created_at", toIso(e.createdAt))
-        put("updated_at", toIso(e.createdAt))
+        put("updated_at", toIso(e.updatedAt))
         put("deleted", false)
     }
 
@@ -251,7 +250,8 @@ object SyncMappers {
             priority = entero(o, "priority").toInt(),
             isActive = booleano(o, "is_active", true),
             createdAt = fromIso(texto(o, "created_at"), System.currentTimeMillis()),
-            syncId = texto(o, "id").orEmpty()
+            syncId = texto(o, "id").orEmpty(),
+            updatedAt = fromIso(texto(o, "updated_at"), System.currentTimeMillis())
         )
 
     // --- Facturas -------------------------------------------------------------
@@ -266,7 +266,7 @@ object SyncMappers {
         putNullable("image_uri", e.imageUri)
         putNullable("movement_id", e.movementId?.let(uuidMovimiento))
         put("created_at", toIso(e.createdAt))
-        put("updated_at", toIso(e.createdAt))
+        put("updated_at", toIso(e.updatedAt))
         put("deleted", false)
     }
 
@@ -279,7 +279,8 @@ object SyncMappers {
             imageUri = texto(o, "image_uri"),
             movementId = movimientoLocal,
             createdAt = fromIso(texto(o, "created_at"), System.currentTimeMillis()),
-            syncId = texto(o, "id").orEmpty()
+            syncId = texto(o, "id").orEmpty(),
+            updatedAt = fromIso(texto(o, "updated_at"), System.currentTimeMillis())
         )
 
     fun invoiceItemToJson(
@@ -301,7 +302,7 @@ object SyncMappers {
         put("debt_status", e.debtStatus)
         putNullable("notes", e.notes)
         put("created_at", toIso(e.createdAt))
-        put("updated_at", toIso(e.createdAt))
+        put("updated_at", toIso(e.updatedAt))
         put("deleted", false)
     }
 
@@ -325,7 +326,8 @@ object SyncMappers {
         debtStatus = texto(o, "debt_status") ?: "PENDING",
         notes = texto(o, "notes"),
         createdAt = fromIso(texto(o, "created_at"), System.currentTimeMillis()),
-        syncId = texto(o, "id").orEmpty()
+        syncId = texto(o, "id").orEmpty(),
+        updatedAt = fromIso(texto(o, "updated_at"), System.currentTimeMillis())
     )
 
 }

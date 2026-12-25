@@ -302,14 +302,14 @@ fun AddEditAgendaEntryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
-                label = { Text("Telefono, correo o cuenta") }
+                label = { Text("Teléfono, correo o cuenta") }
             )
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Categoria por defecto",
+                    text = "Categoría por defecto",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )

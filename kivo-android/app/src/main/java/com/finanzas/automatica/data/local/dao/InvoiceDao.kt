@@ -36,7 +36,7 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoice_items WHERE isDebt = 1 ORDER BY createdAt DESC")
     fun getAllDebtsFlow(): Flow<List<InvoiceItemEntity>>
 
-    @Query("UPDATE invoice_items SET debtStatus = :status WHERE id = :itemId")
+    @Query("UPDATE invoice_items SET debtStatus = :status, updatedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :itemId")
     suspend fun updateDebtStatus(itemId: Long, status: String)
 
     @Query("DELETE FROM invoices WHERE id = :invoiceId")

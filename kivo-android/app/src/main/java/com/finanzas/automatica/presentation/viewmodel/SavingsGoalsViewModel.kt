@@ -44,7 +44,9 @@ class SavingsGoalsViewModel(
 
     fun updateGoal(goal: SavingsGoal) {
         viewModelScope.launch {
-            goalDao.update(goal.toEntity())
+            // Conserva la identidad en la nube: `toEntity()` genera otra.
+            val actual = goal.id?.let { goalDao.getById(it) } ?: return@launch
+            goalDao.update(goal.toEntity().copy(syncId = actual.syncId))
         }
     }
 

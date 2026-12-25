@@ -82,6 +82,7 @@ fun LoginScreen(
     error: String?,
     onSignIn: (String, String) -> Unit,
     onSignUp: (String, String) -> Unit,
+    onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
     onSyncNow: () -> Unit,
     onUploadRawTextChange: (Boolean) -> Unit,
@@ -149,7 +150,7 @@ fun LoginScreen(
             if (!isConfigured) {
                 FinanceCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
                     Text(
-                        text = "Sincronizacion no configurada",
+                        text = "Sincronización no configurada",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -169,12 +170,12 @@ fun LoginScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IconBadge(
                         icon = Icons.Outlined.CloudSync,
-                        contentDescription = "Sincronizacion",
+                        contentDescription = "Sincronización",
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (isConnected) "Sesion activa" else "Sin sesion activa",
+                            text = if (isConnected) "Sesión activa" else "Sin sesion activa",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -258,6 +259,33 @@ fun LoginScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
+
+                        Spacer(Modifier.height(8.dp))
+                        // Entrar con Google va primero: es la misma cuenta del panel web
+                        // y evita inventar (y recordar) otra contraseña. Abre el navegador
+                        // del sistema, no una WebView -- Google rechaza los inicios de
+                        // sesion embebidos, y asi el usuario ve la barra de direcciones.
+                        OutlinedButton(
+                            onClick = onSignInWithGoogle,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = isConfigured && !syncing,
+                            contentPadding = PaddingValues(vertical = 14.dp)
+                        ) {
+                            Text("Continuar con Google")
+                        }
+                        Text(
+                            text = "Es la misma cuenta que usas en el panel web.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "o con tu correo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
 
                         OutlinedTextField(
                             value = emailInput,

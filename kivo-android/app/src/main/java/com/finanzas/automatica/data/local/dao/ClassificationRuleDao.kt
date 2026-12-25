@@ -38,10 +38,10 @@ interface ClassificationRuleDao {
     @Query("DELETE FROM classification_rules")
     suspend fun deleteAll(): Int
 
-    @Query("UPDATE classification_rules SET isActive = :active WHERE id = :id")
+    @Query("UPDATE classification_rules SET isActive = :active, updatedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun setActive(id: Long, active: Boolean): Int
 
     // Usado por DefaultCategories.dedupe() al fusionar categorias duplicadas.
-    @Query("UPDATE classification_rules SET categoryId = :newCategoryId WHERE categoryId = :oldCategoryId")
+    @Query("UPDATE classification_rules SET categoryId = :newCategoryId, updatedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE categoryId = :oldCategoryId")
     suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long): Int
 }

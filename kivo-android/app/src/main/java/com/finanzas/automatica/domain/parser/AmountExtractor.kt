@@ -19,14 +19,22 @@ import java.util.regex.Pattern
  */
 object AmountExtractor {
 
+    private const val NUMBER = "\\d+(?:[.,]\\d+)*"
+
+    // En comprobantes el valor aparece debajo de su etiqueta, después de posibles tarifas.
+    private val TRANSACTION_AMOUNT = Regex(
+        """\b(?:valor|monto) de (?:la transferencia|la transacci[oó]n|la compra|el pago)\s*:?\s*(?:COP\s*)?\$\s*($NUMBER)""",
+        RegexOption.IGNORE_CASE
+    )
+
     /** Patrones con marca de moneda explícita ($ / COP / pesos). */
     private val CURRENCY_MARKED: List<Pattern> = listOf(
         // $ 50.000 | $50,000 | COP$ 50.000
-        Pattern.compile("(?:cop\\s*)?\\$\\s*(\\d[\\d.,]*)", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("(?:cop\\s*)?\\$\\s*($NUMBER)", Pattern.CASE_INSENSITIVE),
         // COP 50.000
-        Pattern.compile("\\bcop\\s+(\\d[\\d.,]*)", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\bcop\\s+($NUMBER)", Pattern.CASE_INSENSITIVE),
         // 50.000 COP | 50.000 pesos
-        Pattern.compile("(\\d[\\d.,]*)\\s*(?:cop|pesos)\\b", Pattern.CASE_INSENSITIVE)
+        Pattern.compile("($NUMBER)\\s*(?:cop|pesos)\\b", Pattern.CASE_INSENSITIVE)
     )
 
     /**
@@ -36,6 +44,8 @@ object AmountExtractor {
      */
     private val BARE_AMOUNT: Pattern =
         Pattern.compile("\\b(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d{4,})\\b")
+
+    private val GROUPED_AMOUNT: Pattern = Pattern.compile("(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{3})+)(?![\\d.,]*\\d)")
 
     /**
      * Palabras que, cerca de un monto, indican que ese número NO es el valor de la
@@ -65,14 +75,21 @@ object AmountExtractor {
      *   usarse cuando ya se sabe que la notificación es transaccional.
      */
     fun extractCents(text: String, allowBareNumber: Boolean = true): Long? {
+        val labeledAmount = TRANSACTION_AMOUNT.find(text)?.groupValues?.get(1)
+        labeledAmount?.let { ColombianAmountParser.toCents(it) }?.let { return it }
+
         val candidates = collect(text, CURRENCY_MARKED)
             .ifEmpty { if (allowBareNumber) collect(text, listOf(BARE_AMOUNT)) else emptyList() }
         if (candidates.isEmpty()) return null
 
-        // Preferir el primer monto "limpio"; si todos vienen con contexto de saldo/cupo,
-        // usar el primero de todos antes que descartar la notificación entera.
+        // Preferir el primer monto "limpio". Si los marcados son todos saldo o cupo, el de
+        // la transacción puede venir sin símbolo ("Compra por 15.500. Saldo $ 80.000"):
+        // solo cuenta agrupado en miles, para no tomar un año o el final de una cuenta.
+        // Si tampoco, el primero de todos antes que descartar la notificación entera.
         val ordered = candidates.sortedBy { it.position }
-        val chosen = ordered.firstOrNull { !it.noisy } ?: ordered.first()
+        val chosen = ordered.firstOrNull { !it.noisy }
+            ?: collect(text, listOf(GROUPED_AMOUNT)).firstOrNull { !it.noisy }.takeIf { allowBareNumber }
+            ?: ordered.first()
         return ColombianAmountParser.toCents(chosen.raw)
     }
 
@@ -93,9 +110,9 @@ object AmountExtractor {
         return found.values.toList()
     }
 
-    // Corta en el final de la frase anterior/siguiente. Exige espacio despues del signo
-    // para no partir en el punto separador de miles ("$1.000.000").
-    private val SENTENCE_BREAK = Regex("[.;!?\\n]\\s+")
+    // Un salto de línea separa campos aunque el texto siguiente empiece sin espacios.
+    // Para los demás signos se exige un espacio, para conservar los separadores de miles.
+    private val SENTENCE_BREAK = Regex("\\R|[.;!?]\\s+")
 
     private fun isNoisy(text: String, start: Int, end: Int): Boolean {
         // Solo la frase que contiene el monto cuenta como contexto: sin esto, un texto

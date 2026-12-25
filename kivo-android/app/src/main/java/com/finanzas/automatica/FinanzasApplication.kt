@@ -32,6 +32,11 @@ class FinanzasApplication : Application() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 DefaultCategories.seed(database!!)
+                val preferences = getSharedPreferences("kivo_defaults", MODE_PRIVATE)
+                if (!preferences.getBoolean("utility_categories_added", false)) {
+                    DefaultCategories.addUtilityCategories(database!!)
+                    preferences.edit().putBoolean("utility_categories_added", true).apply()
+                }
                 // Limpia categorias duplicadas dejadas por versiones anteriores (seed()
                 // se ejecutaba en cada arranque sin verificar si ya existian). Idempotente.
                 DefaultCategories.dedupe(database!!)

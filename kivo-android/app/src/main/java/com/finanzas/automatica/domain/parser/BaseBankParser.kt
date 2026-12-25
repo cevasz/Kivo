@@ -6,8 +6,10 @@ import com.finanzas.automatica.domain.model.ParseResult
 import com.finanzas.automatica.domain.model.PaymentMethod
 import com.finanzas.automatica.domain.model.RawMovement
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -68,7 +70,8 @@ abstract class BaseBankParser(
         // el título de la notificación es quien la envía y los avisos reales empiezan por
         // "Bancolombia: ...". Un conocido que escriba "ya te mandé la plata por Nequi"
         // nombra al banco en mitad de la frase y no pasa de aquí.
-        if (isMessagingApp) {
+        // Lo mismo vale para cualquier app que no sea la del banco (WhatsApp, redes...).
+        if (isMessagingApp || !matchesPackage && bankMention != null) {
             if (bankMention == null) return rejected(CaptureRejection.MESSAGING_WITHOUT_BANK)
             if (bankMention.range.first > MESSAGING_SENDER_WINDOW) {
                 return rejected(CaptureRejection.MESSAGING_SENDER_NOT_BANK)
@@ -147,7 +150,7 @@ abstract class BaseBankParser(
                 amount = amount,
                 paymentMethod = paymentMethodFor(normalized),
                 counterpartyRaw = extractCounterparty(notificationText, normalized, type),
-                date = parseDate(notificationText) ?: occurredAt ?: Instant.now(),
+                date = parseDate(notificationText, occurredAt) ?: occurredAt ?: Instant.now(),
                 bankEntity = bankEntity,
                 rawText = notificationText,
                 confidence = confidence
@@ -233,18 +236,22 @@ abstract class BaseBankParser(
     }
 
     /** Fecha escrita en el texto, o `null` si la notificacion no la trae. */
-    protected fun parseDate(text: String): Instant? {
+    protected fun parseDate(text: String, occurredAt: Instant? = null): Instant? {
+        val zone = ZoneId.systemDefault()
+        val received = (occurredAt ?: Instant.now()).atZone(zone)
         for (pattern in DATE_PATTERNS) {
             val matcher = pattern.pattern.matcher(text)
             if (!matcher.find()) continue
             val parsed = when (pattern.type) {
-                DatePatternType.TODAY -> Instant.now()
-                DatePatternType.YESTERDAY -> Instant.now().minusSeconds(86_400)
+                DatePatternType.TODAY -> atTime(received.year, received.monthValue, received.dayOfMonth, text, received)
+                DatePatternType.YESTERDAY -> received.minusDays(1).let {
+                    atTime(it.year, it.monthValue, it.dayOfMonth, text, received)
+                }
                 DatePatternType.DMY -> runCatching {
                     val day = matcher.group(1)!!.toInt()
                     val month = matcher.group(2)!!.toInt()
                     val year = matcher.group(3)!!.toInt().let { if (it < 100) it + 2000 else it }
-                    atTime(year, month, day, text)
+                    atTime(year, month, day, text, received)
                 }.getOrNull()
                 DatePatternType.DAY_MONTH_YEAR -> runCatching {
                     val day = matcher.group(1)!!.toInt()
@@ -252,7 +259,7 @@ abstract class BaseBankParser(
                     // Muchas notificaciones omiten el ano ("el 3 de marzo"): se asume el
                     // actual, que es lo unico razonable para un movimiento recien hecho.
                     val year = matcher.group(3)?.toInt() ?: LocalDateTime.now().year
-                    atTime(year, month, day, text)
+                    atTime(year, month, day, text, received)
                 }.getOrNull()
             }
             if (parsed != null) return parsed
@@ -266,8 +273,13 @@ abstract class BaseBankParser(
      * a las 12:00 hacía que el mismo movimiento reportado por dos canales no se
      * reconociera como duplicado.
      */
-    private fun atTime(year: Int, month: Int, day: Int, text: String): Instant {
+    private fun atTime(year: Int, month: Int, day: Int, text: String, received: ZonedDateTime): Instant {
         val matcher = TIME_PATTERN.matcher(text)
+        // Sin hora escrita vale la de llegada si es del mismo día; con las 12:00 fijas, dos
+        // compras del mismo valor en un día parecían la misma.
+        val sameDay = received.toLocalDate() == LocalDate.of(year, month, day)
+        if (sameDay && !matcher.find()) return received.toInstant()
+        matcher.reset()
         var hour = 12
         var minute = 0
         if (matcher.find()) {
@@ -331,7 +343,7 @@ abstract class BaseBankParser(
 
         // Corta la cola de la frase donde empieza otro dato de la notificación.
         private val TAIL_PATTERN = Regex(
-            "\\s+(?:en tu|en su|en la|desde tu|desde su|el \\d|a las|por \\$|con tu|con su|" +
+            "\\s+(?:en tu|en su|en la|desde tu|desde su|el \\d+|hoy|ayer|a las|por \\$|con tu|con su|" +
                 "cuenta|ref\\.?|referencia)\\b",
             RegexOption.IGNORE_CASE
         )

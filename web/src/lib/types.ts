@@ -72,6 +72,61 @@ export interface SavingsGoal {
   deleted: boolean;
 }
 
+export interface ClassificationRule {
+  id: string;
+  pattern: string;
+  bank_entity: string;
+  category_id: string;
+  priority: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  deleted: boolean;
+}
+
+export interface Invoice {
+  id: string;
+  merchant_name: string;
+  date: string;
+  total_amount: number;
+  image_uri: string | null;
+  movement_id: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted: boolean;
+}
+
+export type DebtStatus = 'PENDING' | 'PAID';
+
+export interface InvoiceItem {
+  id: string;
+  invoice_id: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  category_id: string | null;
+  is_debt: boolean;
+  debtor_contact_id: string | null;
+  debtor_name: string | null;
+  debt_status: DebtStatus;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted: boolean;
+}
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  theme_mode: string;
+  theme_palette: string;
+  created_at: string;
+  updated_at: string;
+  synced_at: string;
+}
+
 export interface MonthlySummaryRow {
   mes: string;
   type: MovementType;
@@ -94,6 +149,16 @@ export const STATE_LABELS: Record<ConfirmationState, string> = {
   AUTO_CONFIRMED: 'Confirmado automáticamente',
   REJECTED: 'Rechazado'
 };
+
+/** Bancos que el motor de notificaciones sabe leer (BankEntity en Android). */
+export const BANK_ENTITIES = [
+  'NEQUI',
+  'BANCOLOMBIA',
+  'DAVIPLATA',
+  'NU',
+  'LULO',
+  'UNKNOWN'
+] as const;
 
 export const SOURCE_LABELS: Record<MovementSource, string> = {
   NOTIFICATION: 'Notificación bancaria',

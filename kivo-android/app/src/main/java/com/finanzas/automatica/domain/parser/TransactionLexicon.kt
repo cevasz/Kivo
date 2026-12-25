@@ -103,6 +103,7 @@ object TransactionLexicon {
     private val HARD_BLOCKERS: List<Regex> = listOf(
         Regex("\\b(rechazad|declinad|fallid|denegad|reprobad|no aprobad)[oa]s?\\b"),
         Regex("\\b(no se pudo|no fue posible|no pudimos|sin exito|fallo (el|la|tu)|error en (el|la|tu))\\b"),
+        Regex("\\bno te alcanzo para pagar\\b"),
         Regex("\\bintento (de|fallido)\\b"),
         Regex("\\b(cancelad|anulad)[oa]s?\\b"),
         Regex("\\b(solicitud|solicitaron|solicito|solicita|pidio|piden|esta pidiendo|te pide) (de )?(dinero|plata|pago|cobro|un pago|una transferencia|que le envies)\\b"),

@@ -5,7 +5,7 @@ notificaciones bancarias que el usuario autoriza explícitamente. No pide
 credenciales de banco, no accede a cuentas y no automatiza acciones dentro de
 otras aplicaciones.
 
-**Estado:** en desarrollo (`1.9.0`). No publicado en ninguna tienda.
+**Estado:** en desarrollo (`1.12.0`). No publicado en ninguna tienda.
 
 ---
 
@@ -76,12 +76,21 @@ Cada analizador bancario tiene pruebas contra textos de notificación guardados 
 `app/src/test/resources/fixtures/`. El formato de una notificación nunca se
 inventa: se transcribe.
 
+Para probar la captura completa en un dispositivo de pruebas, concede a Kivo el
+acceso a notificaciones y simula una:
+
+```bash
+adb shell "cmd notification post -S bigtext -t 'Nequi' k1 'Recibiste \$ 25.000 de PRUEBA'"
+```
+
+La pantalla «Diagnóstico de captura» muestra qué hizo Kivo con cada una.
+
 ### Panel web
 
 ```bash
 cd web
-cp .env.local.example .env.local
-npm install && npm run dev
+cp .env.example .env.local
+npm ci && npm run dev
 ```
 
 ## Privacidad
@@ -94,7 +103,8 @@ npm install && npm run dev
   el aislamiento está en la base de datos vía Row Level Security, no en código de
   aplicación. Ver [`backend/README.md`](backend/README.md).
 - El usuario puede exportar y borrar toda su información en cualquier momento.
-- Las imágenes de facturas y el texto crudo del banco no se suben.
+- Las imágenes de facturas no se suben. El texto original de cada notificación sí
+  acompaña al movimiento al sincronizar; se desactiva en la pantalla de Cuenta.
 
 ## Licencia
 

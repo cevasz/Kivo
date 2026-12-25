@@ -175,6 +175,36 @@ button, select, input, textarea {
 }
 
 .btn--danger { background: transparent; border-color: var(--barro); color: var(--barro); }
+.btn--google {
+  background: var(--superficie);
+  color: var(--tinta);
+  border: 1px solid var(--borde-suave);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.btn--google:hover:not(:disabled) { background: var(--superficie-alt); }
+
+/* Separador con texto al centro entre el acceso con Google y el de correo. */
+.separador {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--tinta-suave);
+  font-size: 0.78rem;
+}
+
+.separador::before,
+.separador::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--borde-suave);
+}
+
 .btn--sm { padding: 0.32rem 0.75rem; font-size: 0.82rem; }
 
 .field { display: flex; flex-direction: column; gap: 0.3rem; }
@@ -272,6 +302,17 @@ table.tabla {
 }
 
 .nav { display: flex; flex-direction: column; gap: 0.15rem; }
+
+/* El menu paso de seis destinos a diez: sin separarlos por grupo, encontrar
+   "Reglas" entre "Metas" y "Agenda" es leer la lista entera cada vez. */
+.nav .grupo {
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+  opacity: 0.7;
+  padding: 0.85rem 0.75rem 0.25rem;
+}
 
 .nav a {
   padding: 0.5rem 0.75rem;

@@ -28,9 +28,19 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <nav className="nav">
           <NavLink href="/panel">Inicio</NavLink>
           <NavLink href="/panel/movimientos">Movimientos</NavLink>
+
+          <span className="grupo">Planear</span>
           <NavLink href="/panel/presupuestos">Presupuestos</NavLink>
           <NavLink href="/panel/metas">Metas</NavLink>
+
+          <span className="grupo">Clasificar</span>
+          <NavLink href="/panel/categorias">Categorías</NavLink>
+          <NavLink href="/panel/reglas">Reglas</NavLink>
           <NavLink href="/panel/agenda">Agenda</NavLink>
+          <NavLink href="/panel/facturas">Facturas</NavLink>
+
+          <span className="grupo">Tu cuenta</span>
+          <NavLink href="/panel/sincronizacion">Sincronización</NavLink>
           <NavLink href="/panel/cuenta">Cuenta</NavLink>
         </nav>
 

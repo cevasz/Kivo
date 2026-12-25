@@ -23,7 +23,7 @@ import com.finanzas.automatica.data.local.entity.*
         SyncDeletionEntity::class,
         CaptureLogEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

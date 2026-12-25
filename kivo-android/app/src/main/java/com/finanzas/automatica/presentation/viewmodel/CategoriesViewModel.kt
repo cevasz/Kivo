@@ -125,7 +125,7 @@ class CategoriesViewModel(
 
         viewModelScope.launch {
             val actual = categoryDao.getById(id) ?: return@launch
-            categoryDao.update(actual.copy(name = limpio, iconName = iconName))
+            categoryDao.update(actual.copy(name = limpio, iconName = iconName, updatedAt = System.currentTimeMillis()))
             _error.value = null
         }
     }

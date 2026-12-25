@@ -104,7 +104,12 @@ class BudgetsViewModel(
 
     fun updateBudget(budget: Budget) {
         viewModelScope.launch {
-            budgetDao.update(budget.toEntity())
+            // `toEntity()` genera otro syncId: sin conservar el actual, la nube veria un
+            // presupuesto distinto para el mismo mes y rechazaria la subida entera.
+            val actual = budget.id?.let { budgetDao.getById(it) } ?: return@launch
+            budgetDao.update(
+                budget.toEntity().copy(syncId = actual.syncId, updatedAt = System.currentTimeMillis())
+            )
             warnIfAlreadyOverLimit(budget)
         }
     }

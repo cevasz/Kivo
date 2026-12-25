@@ -44,6 +44,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!--
+                Vuelta del navegador al entrar con Google (OAuth + PKCE).
+                Este mismo esquema tiene que estar registrado en Supabase, en
+                Authentication -> URL Configuration -> Redirect URLs; si no, el
+                proveedor rechaza la redireccion y el usuario se queda en el
+                navegador sin volver nunca a la app. Ver backend/README.md.
+            -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kivo" android:host="auth-callback" />
+            </intent-filter>
         </activity>
 
         <!-- Notification Listener Service -->

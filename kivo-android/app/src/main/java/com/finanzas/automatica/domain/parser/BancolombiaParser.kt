@@ -40,6 +40,22 @@ class BancolombiaParser : BaseBankParser(
         signal("\\bcuota de manejo\\b", MovementType.EXPENSE, 5)
     )
 
+    override fun extractCounterparty(
+        originalText: String,
+        normalized: String,
+        type: MovementType
+    ): String {
+        val transactionText = HELP_FOOTER.split(originalText, limit = 2).first()
+        return super.extractCounterparty(transactionText, normalized, type)
+    }
+
+    companion object {
+        private val HELP_FOOTER = Regex(
+            """(?:[.?!]\s*|\s+)(?:¿?dudas\b|si tienes dudas\b|ll[aá]manos\b)""",
+            RegexOption.IGNORE_CASE
+        )
+    }
+
     override fun paymentMethodFor(normalized: String): PaymentMethod = when {
         Regex("\\bqr\\b").containsMatchIn(normalized) -> PaymentMethod.QR
         Regex("\\bpse\\b").containsMatchIn(normalized) -> PaymentMethod.PSE

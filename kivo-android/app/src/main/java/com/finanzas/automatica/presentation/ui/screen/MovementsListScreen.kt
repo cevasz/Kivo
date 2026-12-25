@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -382,6 +383,25 @@ private fun ImportStatementDialog(
             }
         }
     }
+    val textLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !isImported) {
+            coroutineScope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text.isNullOrBlank()) {
+                    screenshotFeedback = "No pudimos leer el archivo de texto."
+                } else {
+                    inputText = text
+                    screenshotFeedback = null
+                }
+            }
+        }
+    }
     val screenshotLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -406,9 +426,12 @@ private fun ImportStatementDialog(
             Text("Importar Extracto de Banco", fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    "Pega las lineas de tu extracto bancario (CSV o texto plano de los ultimos 2 meses), sube el extracto en PDF, o escanea una captura de pantalla (OCR local, util para movimientos que no llegaron como notificacion):",
+                    "Pega un extracto o los SMS bancarios con fecha, uno por línea. También puedes subir un PDF o escanear un comprobante.",
                     style = MaterialTheme.typography.bodySmall
                 )
 
@@ -428,13 +451,21 @@ private fun ImportStatementDialog(
                 androidx.compose.material3.OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    label = { Text("Texto o renglones del extracto") },
+                    label = { Text("Extracto o SMS bancarios") },
                     placeholder = { Text("11/08/2026,Transferencia ANA EJEMPLO,100000\n10/08/2026,Compra Exito,-45000") },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
                     maxLines = 6
                 )
+
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { textLauncher.launch(arrayOf("text/plain")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isImported
+                ) {
+                    Text("Abrir archivo de texto")
+                }
 
                 androidx.compose.material3.OutlinedButton(
                     onClick = { pdfLauncher.launch(arrayOf("application/pdf")) },
@@ -503,7 +534,7 @@ private fun ImportStatementDialog(
                     summaryResult?.let { summary ->
                         FinanceCard(containerColor = IncomeGreen.copy(alpha = 0.1f)) {
                             Text("Resumen de importacion:", fontWeight = FontWeight.Bold)
-                            Text("• Transacciones analizadas: ${summary.totalCount}")
+                            Text("• Movimientos nuevos: ${summary.totalCount}")
                             Text("• Ingresos (${summary.incomeCount}): ${Money.format(summary.totalIncomeAmount)}")
                             Text("• Egresos (${summary.expenseCount}): ${Money.format(summary.totalExpenseAmount)}")
                         }

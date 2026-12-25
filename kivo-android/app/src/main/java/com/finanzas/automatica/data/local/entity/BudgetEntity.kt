@@ -31,5 +31,8 @@ data class BudgetEntity(
     val createdAt: Long = Instant.now().toEpochMilli(),
     /** Identidad estable entre dispositivos. Ver [newSyncId]. */
     @ColumnInfo(defaultValue = "")
-    val syncId: String = newSyncId()
+    val syncId: String = newSyncId(),
+    /** Reloj con el que la sincronizacion decide quien gana. Se toca en cada edicion. */
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = createdAt
 )

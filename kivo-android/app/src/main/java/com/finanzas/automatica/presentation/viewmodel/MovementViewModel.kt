@@ -356,8 +356,18 @@ class MovementViewModel(
         defaultBank: BankEntity,
         onComplete: (ImportSummary) -> Unit
     ) {
-        val summary = StatementImporter.parseStatementText(text, defaultBank)
-        importMovements(summary.importedMovements, onComplete)
+        val statementLines = mutableListOf<String>()
+        val messages = mutableListOf<RawMovement>()
+        for (line in text.lineSequence()) {
+            val trimmed = line.trim()
+            if (parserRegistry.isBankSmsText(trimmed)) {
+                parserRegistry.parseBankSmsText(trimmed)?.let(messages::add)
+            } else {
+                statementLines += line
+            }
+        }
+        val summary = StatementImporter.parseStatementText(statementLines.joinToString("\n"), defaultBank)
+        importMovements(messages + summary.importedMovements, onComplete)
     }
 
     /**
@@ -399,19 +409,17 @@ class MovementViewModel(
         _isLoading.value = true
         try {
             val pipeline = EnrichmentPipeline(database)
-            for (movement in movements) {
-                pipeline.process(movement)
-            }
+            val saved = movements.filter { pipeline.process(it) }
 
-            val incomeList = movements.filter { it.type == MovementType.INCOME }
-            val expenseList = movements.filter { it.type == MovementType.EXPENSE }
+            val incomeList = saved.filter { it.type == MovementType.INCOME }
+            val expenseList = saved.filter { it.type == MovementType.EXPENSE }
             val summary = ImportSummary(
-                totalCount = movements.size,
+                totalCount = saved.size,
                 incomeCount = incomeList.size,
                 expenseCount = expenseList.size,
                 totalIncomeAmount = incomeList.sumOf { it.amount },
                 totalExpenseAmount = expenseList.sumOf { it.amount },
-                importedMovements = movements
+                importedMovements = saved
             )
 
             if (summary.totalCount > 0) {

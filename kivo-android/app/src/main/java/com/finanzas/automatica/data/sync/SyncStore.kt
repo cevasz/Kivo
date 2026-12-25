@@ -16,6 +16,14 @@ class SyncStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences("kivo_sync", Context.MODE_PRIVATE)
 
+    init {
+        // Hasta la 1.12 se ignoraban ediciones hechas en la web (ver MIGRATION_6_7): se
+        // vuelve a bajar todo una vez para recuperarlas.
+        if (!prefs.getBoolean(KEY_REPULL_V7, false)) {
+            prefs.edit().remove(KEY_PULL_CURSOR).putBoolean(KEY_REPULL_V7, true).apply()
+        }
+    }
+
     var accessToken: String
         get() = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
         set(v) = prefs.edit().putString(KEY_ACCESS_TOKEN, v).apply()
@@ -61,6 +69,18 @@ class SyncStore(context: Context) {
         get() = prefs.getBoolean(KEY_UPLOAD_RAW_TEXT, true)
         set(v) = prefs.edit().putBoolean(KEY_UPLOAD_RAW_TEXT, v).apply()
 
+    /**
+     * `code_verifier` del intento de entrar con Google que esta en curso.
+     *
+     * Se guarda en disco y no en memoria porque entre abrir el navegador y
+     * volver al deep link el sistema puede haber matado el proceso de la app
+     * (es lo normal en telefonos con poca RAM): un verifier solo en memoria se
+     * habria perdido y el canje del codigo fallaria sin explicacion.
+     */
+    var pendingVerifier: String
+        get() = prefs.getString(KEY_PENDING_VERIFIER, "").orEmpty()
+        set(v) = prefs.edit().putString(KEY_PENDING_VERIFIER, v).apply()
+
     val isSignedIn: Boolean
         get() = accessToken.isNotBlank() && refreshToken.isNotBlank()
 
@@ -98,5 +118,7 @@ class SyncStore(context: Context) {
         const val KEY_PULL_CURSOR = "pull_cursor"
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_UPLOAD_RAW_TEXT = "upload_raw_text"
+        const val KEY_REPULL_V7 = "repull_v7"
+        const val KEY_PENDING_VERIFIER = "pending_verifier"
     }
 }

@@ -138,7 +138,7 @@ class SettingsViewModel(
                         val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                         val file = File(exportDir, "kivo-movimientos-$timestamp.csv")
                         file.writeText(buildMovementsCsv())
-                        Log.i(TAG, "Exportacion CSV completada: ${file.absolutePath}")
+                        Log.i(TAG, "Exportación CSV completada: ${file.absolutePath}")
                         notifications.notify(
                             type = AppNotificationEntity.TYPE_SYSTEM,
                             title = "Exportación lista",
@@ -146,7 +146,7 @@ class SettingsViewModel(
                         )
                     }
                     else -> {
-                        Log.i(TAG, "Exportacion a ${_exportDataFormat.value} solicitada (aun no implementada)")
+                        Log.i(TAG, "Exportación a ${_exportDataFormat.value} solicitada (aún no implementada)")
                         notifications.notify(
                             type = AppNotificationEntity.TYPE_SYSTEM,
                             title = "Formato aún no disponible",

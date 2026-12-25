@@ -117,7 +117,7 @@ class NotificationCaptureService : NotificationListenerService() {
             val value = piece?.trim().orEmpty()
             if (value.isNotEmpty()) unique += value
         }
-        return unique.joinToString(" ").ifBlank { null }
+        return unique.joinToString("\n").ifBlank { null }
     }
 
     private fun Bundle.charSequence(key: String): String? = try {
@@ -165,8 +165,14 @@ class NotificationCaptureService : NotificationListenerService() {
                     Log.i(TAG, "Parseado: ${rawMovement.type} ${rawMovement.amount} ${rawMovement.counterpartyRaw} (${rawMovement.bankEntity})")
 
                     // Pasar al pipeline de enriquecimiento y guardado
-                    enrichmentPipeline?.process(rawMovement)
-                    captureLog?.logCaptured(packageName, text, rawMovement)
+                    if (enrichmentPipeline?.process(rawMovement) == true) {
+                        captureLog?.logCaptured(packageName, text, rawMovement)
+                    } else {
+                        captureLog?.logFailed(
+                            packageName, text, parser.bankEntity.name,
+                            "Repetido: ya hay un movimiento igual en los últimos minutos, o no se pudo guardar"
+                        )
+                    }
                 }
                 is ParseResult.Failure -> {
                     Log.w(TAG, "Error parseando notificación de $packageName: ${result.error}")

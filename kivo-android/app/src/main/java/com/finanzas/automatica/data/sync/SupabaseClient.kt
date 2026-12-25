@@ -12,6 +12,7 @@ import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /** Error de red o del servidor, ya con un mensaje que se le puede mostrar al usuario. */
@@ -65,6 +66,36 @@ class SupabaseClient(
     suspend fun refresh(refreshToken: String): AuthTokens =
         auth("/auth/v1/token?grant_type=refresh_token", buildJsonObject {
             put("refresh_token", refreshToken)
+        })
+
+    /**
+     * URL que hay que abrir en el navegador para entrar con Google.
+     *
+     * Se abre el navegador del sistema y no una WebView dentro de la app: Google
+     * rechaza los inicios de sesion desde WebView (politica de "embedded user
+     * agents"), y ademas asi el usuario ve la barra de direcciones y puede
+     * comprobar que esta en accounts.google.com.
+     */
+    fun urlDeAutorizacion(proveedor: String, codeChallenge: String): String {
+        val redirect = URLEncoder.encode(OAuthPkce.REDIRECT_URI, "UTF-8")
+        return baseUrl.trimEnd('/') +
+            "/auth/v1/authorize?provider=$proveedor" +
+            "&redirect_to=$redirect" +
+            "&code_challenge=$codeChallenge" +
+            "&code_challenge_method=s256"
+    }
+
+    /**
+     * Canjea el `code` que llega al deep link por una sesion real.
+     *
+     * El `code_verifier` es el que se genero ANTES de abrir el navegador: sin
+     * el, el servidor rechaza el canje aunque el codigo sea valido. Ese es todo
+     * el punto de PKCE (ver [OAuthPkce]).
+     */
+    suspend fun intercambiarCodigo(code: String, codeVerifier: String): AuthTokens =
+        auth("/auth/v1/token?grant_type=pkce", buildJsonObject {
+            put("auth_code", code)
+            put("code_verifier", codeVerifier)
         })
 
     private suspend fun auth(ruta: String, cuerpo: JsonObject): AuthTokens {
@@ -160,6 +191,10 @@ class SupabaseClient(
                 detalle.contains("Invalid login credentials", true) -> "Correo o contraseña incorrectos."
                 detalle.contains("already registered", true) -> "Ese correo ya tiene cuenta. Entra en vez de registrarte."
                 detalle.contains("Email not confirmed", true) -> "Falta confirmar el correo. Revisa tu bandeja de entrada."
+                detalle.contains("provider is not enabled", true) ->
+                    "El acceso con Google no está habilitado en el servidor todavía. Ver backend/README.md."
+                detalle.contains("code verifier", true) || detalle.contains("code_verifier", true) ->
+                    "El intento de entrar con Google caducó. Vuelve a empezar."
                 else -> detalle
             }
             401, 403 -> "La sesión caducó o no tiene permiso. Vuelve a entrar."

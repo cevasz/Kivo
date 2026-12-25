@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import type { ConfirmationState } from '@/lib/types';
+import type { ConfirmationState, DebtStatus, MovementType } from '@/lib/types';
 
 /**
  * Acciones de escritura del panel.
@@ -275,6 +275,222 @@ export async function borrarTodosMisDatos(): Promise<Resultado> {
     // RPC y no ocho DELETE: se hace en una transaccion y en el orden correcto
     // de llaves foraneas. Ver 0002_kivo_sync_api.sql.
     const { error } = await supabase.rpc('kivo_delete_all_data');
+    if (error) throw error;
+
+    revalidatePath('/panel', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+// --- Categorias ------------------------------------------------------------
+
+export async function guardarCategoria(entrada: {
+  id?: string;
+  name: string;
+  type: MovementType;
+  icon_name: string;
+}): Promise<Resultado> {
+  try {
+    const { supabase, user } = await cliente();
+
+    if (!entrada.name.trim()) throw new Error('Falta el nombre de la categoría.');
+
+    const { error } = await supabase.from('categories').upsert(
+      {
+        ...(entrada.id ? { id: entrada.id } : {}),
+        user_id: user.id,
+        name: entrada.name.trim(),
+        type: entrada.type,
+        icon_name: entrada.icon_name.trim() || 'category',
+        // Todo lo creado desde el panel es del usuario: las categorias de
+        // fabrica las siembra la app en el telefono con is_custom = false.
+        is_custom: true,
+        deleted: false,
+        updated_at: ahora()
+      },
+      { onConflict: 'id' }
+    );
+    if (error) throw error;
+
+    revalidatePath('/panel/categorias');
+    revalidatePath('/panel/movimientos');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+export async function borrarCategoria(id: string): Promise<Resultado> {
+  try {
+    const { supabase } = await cliente();
+
+    // Una categoria borrada con movimientos encima dejaria el historial
+    // apuntando a algo que ya no existe ("Categoria eliminada" en cada fila).
+    // Es mas util frenar y decir cuantos movimientos hay que arreglar antes.
+    const { count, error: errorConteo } = await supabase
+      .from('movements')
+      .select('id', { count: 'exact', head: true })
+      .eq('category_id', id)
+      .eq('deleted', false);
+    if (errorConteo) throw errorConteo;
+
+    if ((count ?? 0) > 0) {
+      throw new Error(
+        `No se puede borrar: ${count} movimiento(s) usan esta categoría. ` +
+          'Cámbiales la categoría primero.'
+      );
+    }
+
+    const { error } = await supabase
+      .from('categories')
+      .update({ deleted: true, updated_at: ahora() })
+      .eq('id', id);
+    if (error) throw error;
+
+    revalidatePath('/panel/categorias');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+// --- Reglas de clasificacion -----------------------------------------------
+
+export async function guardarRegla(entrada: {
+  id?: string;
+  pattern: string;
+  bank_entity: string;
+  category_id: string;
+  priority: number;
+  is_active: boolean;
+}): Promise<Resultado> {
+  try {
+    const { supabase, user } = await cliente();
+
+    const patron = entrada.pattern.trim();
+    if (!patron) throw new Error('Falta el patrón.');
+    if (!entrada.category_id) throw new Error('Falta la categoría a asignar.');
+
+    // Se valida aqui porque la app lo usa como expresion regular contra el
+    // texto de la notificacion: un patron invalido reventaria en el telefono,
+    // dentro del pipeline de captura, y no habria forma de saber por que.
+    try {
+      new RegExp(patron);
+    } catch {
+      throw new Error('El patrón no es una expresión regular válida.');
+    }
+
+    const { error } = await supabase.from('classification_rules').upsert(
+      {
+        ...(entrada.id ? { id: entrada.id } : {}),
+        user_id: user.id,
+        pattern: patron,
+        bank_entity: entrada.bank_entity,
+        category_id: entrada.category_id,
+        priority: entrada.priority,
+        is_active: entrada.is_active,
+        deleted: false,
+        updated_at: ahora()
+      },
+      { onConflict: 'id' }
+    );
+    if (error) throw error;
+
+    revalidatePath('/panel/reglas');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+export async function alternarRegla(id: string, activa: boolean): Promise<Resultado> {
+  try {
+    const { supabase } = await cliente();
+    const { error } = await supabase
+      .from('classification_rules')
+      .update({ is_active: activa, updated_at: ahora() })
+      .eq('id', id);
+    if (error) throw error;
+
+    revalidatePath('/panel/reglas');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+export async function borrarRegla(id: string): Promise<Resultado> {
+  try {
+    const { supabase } = await cliente();
+    const { error } = await supabase
+      .from('classification_rules')
+      .update({ deleted: true, updated_at: ahora() })
+      .eq('id', id);
+    if (error) throw error;
+
+    revalidatePath('/panel/reglas');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+// --- Facturas y deudas -----------------------------------------------------
+
+export async function marcarDeuda(id: string, estado: DebtStatus): Promise<Resultado> {
+  try {
+    const { supabase } = await cliente();
+    const { error } = await supabase
+      .from('invoice_items')
+      .update({ debt_status: estado, updated_at: ahora() })
+      .eq('id', id);
+    if (error) throw error;
+
+    revalidatePath('/panel/facturas');
+    revalidatePath('/panel');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+export async function borrarFactura(id: string): Promise<Resultado> {
+  try {
+    const { supabase } = await cliente();
+
+    // Los items van aparte: el borrado es logico, asi que el `on delete
+    // cascade` de Postgres no entra en juego y quedarian huerfanos visibles en
+    // el telefono tras la proxima bajada.
+    const { error: errorItems } = await supabase
+      .from('invoice_items')
+      .update({ deleted: true, updated_at: ahora() })
+      .eq('invoice_id', id);
+    if (errorItems) throw errorItems;
+
+    const { error } = await supabase
+      .from('invoices')
+      .update({ deleted: true, updated_at: ahora() })
+      .eq('id', id);
+    if (error) throw error;
+
+    revalidatePath('/panel/facturas');
+    return { ok: true };
+  } catch (e) {
+    return fallo(e);
+  }
+}
+
+// --- Perfil ----------------------------------------------------------------
+
+export async function guardarNombre(displayName: string): Promise<Resultado> {
+  try {
+    const { supabase, user } = await cliente();
+    const { error } = await supabase
+      .from('profiles')
+      .update({ display_name: displayName.trim() || null, updated_at: ahora() })
+      .eq('id', user.id);
     if (error) throw error;
 
     revalidatePath('/panel', 'layout');

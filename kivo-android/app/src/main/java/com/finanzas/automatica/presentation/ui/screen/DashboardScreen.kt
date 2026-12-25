@@ -404,7 +404,7 @@ fun DashboardScreen(
 
         item {
             SectionHeader(
-                title = "Ultimos movimientos",
+                title = "Últimos movimientos",
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .appearFromBelow(delayMillis = 200)
@@ -506,7 +506,7 @@ private fun PendingMovementRow(
                 color = if (movement.type == MovementType.INCOME) IncomeGreen else ExpenseRose
             )
             FinanceTag(
-                text = "Revision",
+                text = "Revisión",
                 color = WarningAmber,
                 containerColor = WarningAmber.copy(alpha = 0.12f)
             )

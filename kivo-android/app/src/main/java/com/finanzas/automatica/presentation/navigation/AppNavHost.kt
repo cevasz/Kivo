@@ -1,5 +1,7 @@
 package com.finanzas.automatica.presentation.navigation
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -69,6 +72,7 @@ import com.finanzas.automatica.presentation.ui.theme.WarningAmber
 import com.finanzas.automatica.presentation.ui.theme.AppThemePalette
 import com.finanzas.automatica.presentation.ui.theme.ThemeMode
 import com.finanzas.automatica.data.local.FinanzasDatabase
+import com.finanzas.automatica.data.sync.AuthDeepLink
 import androidx.compose.material.icons.outlined.ReceiptLong
 import com.finanzas.automatica.presentation.ui.screen.AddEditAgendaEntryScreen
 import com.finanzas.automatica.presentation.ui.screen.AddEditBudgetScreen
@@ -117,6 +121,26 @@ fun AppNavHost(database: FinanzasDatabase) {
         NotificationCenterViewModel(database)
     }
     val notificationUnread by notificationCenterViewModel.unreadCount.collectAsState()
+
+    // Vuelta de Google. Se atiende aqui, en la raiz de la navegacion, y no en la
+    // pantalla de Cuenta: el navegador puede devolver a la app estando en
+    // cualquier pantalla (o con la app recien arrancada), y el codigo caduca.
+    val authResult by AuthDeepLink.resultado.collectAsState()
+    LaunchedEffect(authResult) {
+        when (val resultado = authResult) {
+            is AuthDeepLink.Resultado.Codigo -> {
+                sessionViewModel.completarGoogle(resultado.code)
+                AuthDeepLink.consumir()
+                navController.navigate(Screen.Login.route) { launchSingleTop = true }
+            }
+            is AuthDeepLink.Resultado.Error -> {
+                sessionViewModel.reportarError(resultado.mensaje)
+                AuthDeepLink.consumir()
+                navController.navigate(Screen.Login.route) { launchSingleTop = true }
+            }
+            null -> Unit
+        }
+    }
 
     fun openDrawer() {
         scope.launch {
@@ -171,7 +195,7 @@ fun AppNavHost(database: FinanzasDatabase) {
                             )
                             Column {
                                 Text(
-                                    text = if (sessionState.isConnected) "Sesion web activa" else "Sin sesion web",
+                                    text = if (sessionState.isConnected) "Sesión web activa" else "Sin sesion web",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -675,6 +699,16 @@ fun AppNavHost(database: FinanzasDatabase) {
                     error = sessionState.error,
                     onSignIn = sessionViewModel::signIn,
                     onSignUp = sessionViewModel::signUp,
+                    onSignInWithGoogle = {
+                        // El navegador del sistema, no una WebView: Google bloquea los
+                        // inicios de sesion embebidos y ademas asi se ve la barra de
+                        // direcciones. La vuelta entra por el deep link kivo://auth-callback.
+                        sessionViewModel.urlDeGoogle()?.let { url ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                    },
                     onSignOut = sessionViewModel::signOut,
                     onSyncNow = sessionViewModel::syncNow,
                     onUploadRawTextChange = sessionViewModel::setUploadRawText,

@@ -145,7 +145,7 @@ interface MovementDao {
     // Usado por DefaultCategories.dedupe() al fusionar categorias duplicadas: reapunta
     // todos los movimientos ya clasificados con la categoria duplicada hacia la
     // categoria "canonica" antes de borrar la duplicada, para no perder clasificaciones.
-    @Query("UPDATE movements SET categoryId = :newCategoryId WHERE categoryId = :oldCategoryId")
+    @Query("UPDATE movements SET categoryId = :newCategoryId, updatedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE categoryId = :oldCategoryId")
     suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long): Int
 }
 
