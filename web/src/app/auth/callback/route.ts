@@ -34,6 +34,6 @@ export async function GET(request: NextRequest) {
 
   // `destino` viene de la URL: solo se aceptan rutas internas para que nadie
   // pueda usar este callback como redirección abierta hacia otro sitio.
-  const seguro = destino.startsWith('/') && !destino.startsWith('//') ? destino : '/panel';
+  const seguro = /^\/(?![/\\])/.test(destino) ? destino : '/panel';
   return NextResponse.redirect(`${origin}${seguro}`);
 }

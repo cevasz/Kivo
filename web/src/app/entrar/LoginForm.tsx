@@ -9,7 +9,9 @@ type Modo = 'entrar' | 'crear';
 export default function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const destino = params.get('desde') ?? '/panel';
+  // `desde` viene de la URL: solo se aceptan rutas internas.
+  const desde = params.get('desde') ?? '/panel';
+  const destino = /^\/(?![/\\])/.test(desde) ? desde : '/panel';
 
   const [modo, setModo] = useState<Modo>('entrar');
   const [conGoogle, setConGoogle] = useState(false);
