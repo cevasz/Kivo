@@ -2,7 +2,6 @@ package com.finanzas.automatica.domain.importer
 
 import com.finanzas.automatica.domain.model.InvoiceItem
 import com.finanzas.automatica.domain.parser.ColombianAmountParser
-import java.util.Locale
 import java.util.regex.Pattern
 
 /**
@@ -20,12 +19,12 @@ object ReceiptOcrParser {
 
     // Palabras de renglones de un recibo colombiano que NO son productos: si aparecen,
     // se descarta el renglon aunque tenga forma de "texto + monto".
-    private val NON_PRODUCT_KEYWORDS = listOf(
-        "total", "subtotal", "iva", "cambio", "vuelto", "efectivo", "tarjeta",
-        "gracias", "nit", "factura", "fecha", "hora", "caja", "cajero", "vendedor",
-        "resolucion", "resolución", "consecutivo", "documento", "cliente", "descuento",
-        "propina", "servicio", "impuesto", "www.", "http", "telefono", "teléfono",
-        "direccion", "dirección", "cufe", "autorizacion", "autorización"
+    // Palabras enteras: buscadas como trozo, "iva" descartaba "aceite de oliva" y "nit", "monitor".
+    private val NON_PRODUCT = Regex(
+        """www\.|http|(?<!\p{L})(?:(?:sub)?total(?:es)?|iva|cambio|vuelto|efectivo|tarjeta|gracias|nit|factura|fecha|""" +
+            """hora|caja|cajer[oa]|vendedora?|resoluci[oó]n|consecutivo|documento|cliente|descuentos?|propina|""" +
+            """servicios?|impuestos?|tel[eé]fono|direcci[oó]n|cufe|autorizaci[oó]n)(?!\p{L})""",
+        RegexOption.IGNORE_CASE
     )
 
     // "Nombre del producto  <precio>" -- el precio va al final del renglon, separado por
@@ -47,8 +46,7 @@ object ReceiptOcrParser {
         val items = mutableListOf<InvoiceItem>()
 
         for (line in lines) {
-            val lower = line.lowercase(Locale.getDefault())
-            if (NON_PRODUCT_KEYWORDS.any { lower.contains(it) }) continue
+            if (NON_PRODUCT.containsMatchIn(line)) continue
 
             val matcher = PRICE_LINE.matcher(line)
             if (!matcher.matches()) continue

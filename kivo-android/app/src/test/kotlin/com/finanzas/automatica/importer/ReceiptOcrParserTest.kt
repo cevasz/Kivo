@@ -75,4 +75,23 @@ class ReceiptOcrParserTest {
         val (_, items) = ReceiptOcrParser.parse(ocrText)
         assert(items.isEmpty())
     }
+
+    @Test
+    fun `products whose name contains a receipt word are kept`() {
+        val (_, items) = ReceiptOcrParser.parse(
+            """
+            Tienda La Esquina
+            Aceite de oliva 500ml    24.900
+            Monitor 24 pulgadas     589.000
+            Aceitunas nativas         8.500
+            IVA 19%                  99.000
+            TOTAL:                  622.400
+            TOTAL622.400            622.400
+            Propina voluntaria       10.000
+            """.trimIndent()
+        )
+        assert(items.map { it.productName } == listOf("Aceite de oliva 500ml", "Monitor 24 pulgadas", "Aceitunas nativas")) {
+            "items: ${items.map { it.productName }}"
+        }
+    }
 }

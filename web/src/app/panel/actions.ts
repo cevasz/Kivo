@@ -175,21 +175,28 @@ export async function abonarMeta(id: string, pesos: number): Promise<Resultado> 
     // Se lee y se suma en vez de escribir un valor absoluto: el telefono puede
     // haber abonado tambien. (El mismo bug que se corrigio en la app: el DAO
     // hacia SET en vez de sumar y borraba el ahorro previo.)
-    const { data, error: errorLectura } = await supabase
-      .from('savings_goals')
-      .select('current_amount')
-      .eq('id', id)
-      .single();
-    if (errorLectura) throw errorLectura;
+    // Solo escribe si nadie abono entre la lectura y la escritura; si no, relee.
+    for (let intento = 0; ; intento++) {
+      const { data, error: errorLectura } = await supabase
+        .from('savings_goals')
+        .select('current_amount')
+        .eq('id', id)
+        .single();
+      if (errorLectura) throw errorLectura;
 
-    const { error } = await supabase
-      .from('savings_goals')
-      .update({
-        current_amount: (data?.current_amount ?? 0) + Math.round(pesos * 100),
-        updated_at: ahora()
-      })
-      .eq('id', id);
-    if (error) throw error;
+      const { data: escrita, error } = await supabase
+        .from('savings_goals')
+        .update({
+          current_amount: data.current_amount + Math.round(pesos * 100),
+          updated_at: ahora()
+        })
+        .eq('id', id)
+        .eq('current_amount', data.current_amount)
+        .select('id');
+      if (error) throw error;
+      if (escrita.length) break;
+      if (intento === 4) throw new Error('La meta cambió mientras se guardaba. Inténtalo de nuevo.');
+    }
 
     revalidatePath('/panel/metas');
     return { ok: true };
